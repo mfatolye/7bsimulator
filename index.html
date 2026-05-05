@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>7/B Kapsamlı Maliyet ve Üretim Simülatörü</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #27ae60; --danger: #e74c3c; --info: #2980b9; --warning: #f39c12; --bg: #ecf0f1; --white: #ffffff; --border: #bdc3c7; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg); margin: 0; padding: 15px; color: #333; }
+        
+        .container { max-width: 1100px; margin: 0 auto; background: var(--white); padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1, h2, h3 { color: var(--primary); border-bottom: 2px solid var(--primary); padding-bottom: 8px; }
+        h1 { text-align: center; font-size: 24px;}
+        
+        .btn { color: var(--white); border: none; padding: 10px 15px; font-size: 14px; border-radius: 5px; cursor: pointer; transition: 0.2s; font-weight: bold;}
+        .btn-primary { background-color: var(--primary); width: 100%; font-size: 16px; padding: 15px;}
+        .btn-success { background-color: var(--secondary); width: 100%; font-size: 18px; padding: 15px; margin-top: 20px;}
+        .btn-warning { background-color: var(--warning); color: #fff;}
+        .btn-info { background-color: var(--info); margin-top: 5px; }
+        .btn:hover { opacity: 0.9; }
+        
+        .section { margin-bottom: 25px; padding: 15px; border: 1px solid var(--border); border-radius: 5px; background: #fdfdfd; }
+        
+        .ogrenci-form { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .ogrenci-form input { flex: 1; min-width: 200px; padding: 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 15px; }
+
+        .fis-kapsayici { border: 2px solid var(--primary); border-radius: 8px; margin-bottom: 30px; background: var(--white); overflow: hidden;}
+        .fis-baslik { background: var(--primary); color: white; padding: 10px 15px; font-weight: bold; font-size: 16px;}
+        .fis-soru { padding: 15px; font-size: 15px; border-bottom: 1px dashed var(--border); background: #f8f9fa; line-height: 1.5; }
+        .fis-tablo-alani { padding: 15px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 14px; }
+        th, td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+        th { background-color: #e9ecef; color: #333; }
+        tfoot th { background-color: #d1ecf1; color: #0c5460; font-size: 15px; }
+        
+        select, input[type="text"] { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-family: monospace; font-size: 15px;}
+        
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 8px; width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto; }
+        .modal-content h3 { color: var(--danger); margin-top: 0; }
+        
+        /* Rapor Görünümü */
+        #raporEkrani { display: none; background: white; padding: 20px; color: black; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .karsilastirma-tablo { width: 100%; margin-bottom: 20px; border: 2px solid #333; page-break-inside: avoid; }
+        .karsilastirma-tablo th, .karsilastirma-tablo td { border: 1px solid #777; padding: 6px; font-size: 13px; }
+        .karsilastirma-baslik { background: #333; color: white; text-align: center; font-size: 15px; padding: 8px;}
+        .ogrenci-cevap { background: #f9f9f9; }
+        .dogru-cevap { background: #e8f5e9; }
+        .rapor-baslik { text-align: center; border-bottom: 3px solid #333; margin-bottom: 20px; padding-bottom: 10px; }
+
+        .ara-hesap { background: #e8f4f8; padding: 15px; border-left: 4px solid var(--info); margin-bottom: 15px; border-radius: 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;}
+        .ara-hesap input { width: 120px; text-align: center;}
+        
+        .dagitim-kural-kutusu { background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 15px; border-radius: 5px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="uygulamaEkrani">
+    <h1>7/B Kapsamlı Maliyet Simülatörü</h1>
+    
+    <div class="ogrenci-form">
+        <input type="text" id="ogrAd" placeholder="Öğrenci Adı Soyadı">
+        <input type="text" id="ogrNo" placeholder="Öğrenci Numarası">
+    </div>
+
+    <button class="btn btn-primary" onclick="sinavBaslat()">📝 Yeni Sınav / Vaka Üret</button>
+    
+    <div style="background: #fcf8e3; color: #8a6d3b; padding: 10px; border-radius: 5px; margin: 15px 0; border: 1px solid #faebcc;">
+        <strong>💡 KISAYOLLAR VE İPUÇLARI:</strong><br>
+        - <b>Boşluk (Space):</b> Tutar girerken sonuna otomatik "000" ekler.<br>
+        - <b>Çift Tıklama (Double Click):</b> Fişi eşitlemek için boş borç veya alacak kutusuna çift tıklayın.<br>
+        - <b>Hızlı KDV (D / H):</b> <b>191</b> veya <b>391</b> hesabını seçip tutar kutusunda <b>'D' (Dahil)</b> veya <b>'H' (Hariç)</b> tuşuna basarsanız üst satıra göre KDV'yi otomatik hesaplar!
+    </div>
+
+    <div id="sinavIcerigi" style="display: none;">
+        <h2>A) DÖNEM İÇİ İŞLEMLER</h2>
+        <div id="donemIciFisler"></div>
+
+        <h2>B) DÖNEM SONU İŞLEMLERİ VE MALİYET DAĞITIMI</h2>
+        <div class="section">
+            <h3>1. Maliyet Dağıtım Tablosu</h3>
+            <div class="dagitim-kural-kutusu">
+                <strong style="font-size: 16px;">🔑 Maliyet Dağıtım Anahtarı (Dönüşüm Oranları):</strong>
+                <p style="margin-bottom: 5px; font-size: 14px;">Aşağıdaki oranları dikkate alarak tablodaki ilgili hücrelere hesaplanan tutarları yazınız.</p>
+                <div id="dagitimAnahtariAlani"></div>
+            </div>
+            
+            <table id="dagitimTablosu">
+                <tr><th>Hesap ve Güncel Bakiyesi</th><th>799 Üretim</th><th>631 Pazarlama</th><th>632 Genel Yön.</th><th>660 Finansman</th></tr>
+                <tr><td>790 İlk Madde <strong>(<span id="bak-790-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+                <tr><td>791 İşçilik <strong>(<span id="bak-791-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+                <tr><td>793 Dış. Fayda <strong>(<span id="bak-793-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+                <tr><td>794 Çeşitli Gid. <strong>(<span id="bak-794-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+                <tr><td>795 Vergi Resim <strong>(<span id="bak-795-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+                <tr><td>796 Amortisman <strong>(<span id="bak-796-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+                <tr><td>797 Finansman <strong>(<span id="bak-797-ogr">0</span> TL)</strong></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td><td><input type="text" class="mask-input"></td></tr>
+            </table>
+        </div>
+
+        <div id="donemSonuFisler_1"></div>
+
+        <div class="ara-hesap">
+            <strong>🧮 Mamul Birim Maliyeti Hesaplama:</strong> 
+            <input type="text" class="mask-input" placeholder="Toplam 799"> <b>/</b> 
+            <input type="text" class="mask-input" placeholder="Üretilen Adet" id="araHesap-UretimAdet" readonly> <b>=</b> 
+            <input type="text" class="mask-input" placeholder="Birim Maliyet">
+        </div>
+
+        <div id="donemSonuFisler_2"></div>
+
+        <div class="ara-hesap">
+            <strong>🧮 Satılan Mamul Maliyeti Hesaplama:</strong> 
+            <input type="text" class="mask-input" placeholder="Satılan Adet" id="araHesap-SatisAdet" readonly> <b>X</b> 
+            <input type="text" class="mask-input" placeholder="Birim Maliyet"> <b>=</b> 
+            <input type="text" class="mask-input" placeholder="SMM (620)">
+        </div>
+
+        <div id="donemSonuFisler_3"></div>
+
+        <h2>C) GELİR TABLOSU</h2>
+        <div class="section">
+            <table>
+                <tr><th style="width: 70%;">GELİR TABLOSU KALEMLERİ</th><th>TUTAR (TL)</th></tr>
+                <tr><td>60 BRÜT SATIŞLAR (600 Yurtiçi Satışlar)</td><td><input type="text" class="mask-input" id="gt-60"></td></tr>
+                <tr><td>61 SATIŞ İNDİRİMLERİ (-)</td><td><input type="text" class="mask-input" id="gt-61"></td></tr>
+                <tr><td>62 SATIŞLARIN MALİYETİ (-)</td><td><input type="text" class="mask-input" id="gt-62"></td></tr>
+                <tr><td style="font-weight:bold; background:#e9ecef;">BRÜT SATIŞ KÂRI VEYA ZARARI</td><td><input type="text" class="mask-input" id="gt-brut"></td></tr>
+                <tr><td>63 FAALİYET GİDERLERİ (-) (631 + 632)</td><td><input type="text" class="mask-input" id="gt-63"></td></tr>
+                <tr><td style="font-weight:bold; background:#e9ecef;">FAALİYET KÂRI VEYA ZARARI</td><td><input type="text" class="mask-input" id="gt-faaliyetKar"></td></tr>
+                <tr><td>64 DİĞER OLAĞAN GELİR VE KÂRLAR</td><td><input type="text" class="mask-input" id="gt-64"></td></tr>
+                <tr><td>65 DİĞER OLAĞAN GİDER VE ZARARLAR (-)</td><td><input type="text" class="mask-input" id="gt-65"></td></tr>
+                <tr><td>66 FİNANSMAN GİDERLERİ (-)</td><td><input type="text" class="mask-input" id="gt-66"></td></tr>
+                <tr><td style="font-weight:bold; background:#e9ecef;">OLAĞAN KÂR VEYA ZARAR</td><td><input type="text" class="mask-input" id="gt-olagan"></td></tr>
+                <tr><td>67 OLAĞAN DIŞI GELİR VE KÂRLAR</td><td><input type="text" class="mask-input" id="gt-67"></td></tr>
+                <tr><td>68 OLAĞAN DIŞI GİDER VE ZARARLAR (-)</td><td><input type="text" class="mask-input" id="gt-68"></td></tr>
+                <tr><td style="font-weight:bold; background:#d1ecf1;">DÖNEM KÂRI VEYA ZARARI</td><td><input type="text" class="mask-input" id="gt-net"></td></tr>
+            </table>
+        </div>
+
+        <button class="btn btn-success" onclick="raporEkraniOlustur()">✔️ Çözümleri Kontrol Et ve Raporla</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="uyariModal">
+    <div class="modal-content">
+        <h3>⚠️ Hata Tespit Edildi</h3>
+        <p>Fişlerinizde bakiye eşitsizliği veya boş kayıtlar var.</p>
+        <ul id="hataListesi" style="color: var(--danger); font-weight: bold; font-size: 14px;"></ul>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button class="btn btn-warning" style="flex:1;" onclick="document.getElementById('uyariModal').style.display='none'">Geri Dön ve Düzelt</button>
+            <button class="btn btn-info" style="flex:1;" onclick="gercektenRaporGoster()">Yine de Rapor Al</button>
+        </div>
+    </div>
+</div>
+
+<div class="container" id="raporEkrani">
+    <div data-html2canvas-ignore style="display:flex; gap:15px; margin-bottom:20px;">
+        <button class="btn" style="background:#e74c3c; flex:1; font-size:16px;" onclick="pdfIndir()">📥 Raporu PDF Olarak İndir</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="yeniSoruUretGecis()">🔄 Yeni Sınav / Vaka Üret</button>
+    </div>
+    
+    <div id="pdfIcerikAlani">
+        <div class="rapor-baslik">
+            <h2>7/B UYGULAMASI KARŞILAŞTIRMALI SINAV RAPORU</h2>
+            <p><strong>Öğrenci:</strong> <span id="lblAd"></span> | <strong>No:</strong> <span id="lblNo"></span></p>
+        </div>
+        <div id="karsilastirmaIcerik"></div>
+    </div>
+</div>
+
+<script>
+    const hesapPlani = {
+        "102": "102 Bankalar", "120": "120 Alıcılar", "150": "150 İlk Madde ve Malzeme", "152": "152 Mamuller", 
+        "191": "191 İndirilecek KDV", "257": "257 Birikmiş Amortismanlar (-)", 
+        "335": "335 Personele Borçlar", "360": "360 Ödenecek Vergi ve Fonlar", "361": "361 Ödenecek SGK Kesintileri", "391": "391 Hesaplanan KDV",
+        "600": "600 Yurtiçi Satışlar", "610": "610 Satıştan İadeler", "611": "611 Satış İskontoları", "620": "620 Satılan Mamuller Maliyeti", 
+        "631": "631 Paz. Sat. ve Dağ. Gid.", "632": "632 Genel Yönetim Giderleri", "640": "640 İştiraklerden Temettü", "650": "650 Karşılık Giderleri",
+        "660": "660 Kısa Vad. Borç. Gid.", "679": "679 Diğer Ol. Dışı Gelir ve Karlar", "689": "689 Diğer Ol. Dışı Gider ve Zararlar",
+        "790": "790 İlk Madde ve Malz. Gid.", "791": "791 İşçi Ücret ve Gid.", "792": "792 Memur Ücret ve Gid.", 
+        "793": "793 Dış. Sağ. Fayda Hzm.", "794": "794 Çeşitli Giderler", "795": "795 Vergi, Resim ve Harçlar",
+        "796": "796 Amortismanlar", "797": "797 Finansman Giderleri", 
+        "798": "798 Gid. Çeşitleri Yansıtma", "799": "799 Üretim Maliyet Hesabı"
+    };
+
+    // İşletme Fonksiyonlarıyla Mantıklı Kütüphane Verileri (Oranlar eklendi)
+    const libraryVeri = {
+        "793": [
+            { txt: "fabrika ve idare binası elektrik ve su tüketimi", kdv: 20, oran: {799: 0.8, 631: 0, 632: 0.2, 660: 0} },
+            { txt: "pazarlama ağı için nakliye hizmeti", kdv: 20, oran: {799: 0, 631: 1.0, 632: 0, 660: 0} },
+            { txt: "üretim makineleri periyodik bakım onarımı", kdv: 20, oran: {799: 1.0, 631: 0, 632: 0, 660: 0} },
+            { txt: "genel müdürlük muhasebe danışmanlık hizmeti", kdv: 20, oran: {799: 0, 631: 0, 632: 1.0, 660: 0} }
+        ],
+        "794": [
+            { txt: "fabrika ve idari bina ortak işyeri kirası", kdv: 20, oran: {799: 0.7, 631: 0, 632: 0.3, 660: 0} },
+            { txt: "pazarlama departmanı araç kiralama gideri", kdv: 20, oran: {799: 0, 631: 1.0, 632: 0, 660: 0} },
+            { txt: "satış personeli seyahat ve konaklama gideri", kdv: 20, oran: {799: 0, 631: 1.0, 632: 0, 660: 0} },
+            { txt: "yönetim kurulu araçları kasko sigortası", kdv: 0, oran: {799: 0, 631: 0, 632: 1.0, 660: 0} }
+        ],
+        "795": [
+            { txt: "idari bina emlak vergisi", kdv: 0, oran: {799: 0, 631: 0, 632: 1.0, 660: 0} },
+            { txt: "dağıtım kamyonetleri motorlu taşıtlar vergisi", kdv: 0, oran: {799: 0, 631: 1.0, 632: 0, 660: 0} },
+            { txt: "genel sözleşme noter harcı", kdv: 0, oran: {799: 0, 631: 0, 632: 1.0, 660: 0} }
+        ]
+    };
+
+    let answerKey = { fisler: [], gelir: {}, sorular: [] };
+    let toplamSoruSayisi = 0;
+
+    function uretBinlik(min, max) { return Math.floor(Math.random() * (max - min + 1) + min) * 1000; }
+    function formatSayi(val) { return val ? parseInt(val.toString().replace(/\D/g, '')).toLocaleString('tr-TR') : ""; }
+    function unformatSayi(val) { return val ? parseInt(val.toString().replace(/\D/g, '')) || 0 : 0; }
+
+    function maskeAyarla() {
+        document.querySelectorAll('.mask-input').forEach(input => {
+            input.onkeyup = function(e) { 
+                this.value = formatSayi(this.value); 
+                let fisId = this.closest('.fis-kapsayici')?.getAttribute('data-fisno');
+                if(fisId) toplamHesapla(fisId);
+            };
+            
+            input.onkeydown = function(e) {
+                // Kısayol 1: Space ile 000
+                if (e.code === 'Space') { 
+                    e.preventDefault(); 
+                    let h = this.value.replace(/\D/g, ''); 
+                    if(h) {
+                        this.value = formatSayi(h + "000"); 
+                        let fisId = this.closest('.fis-kapsayici')?.getAttribute('data-fisno');
+                        if(fisId) toplamHesapla(fisId);
+                    }
+                    return;
+                }
+
+                // Kısayol 2: KDV DAHİL (D) ve HARİÇ (H) Hesaplama
+                let harf = e.key.toLowerCase();
+                if (harf === 'd' || harf === 'h') {
+                    e.preventDefault();
+                    let tr = this.closest('tr');
+                    let hesapKodu = tr.querySelector('.hesapSecici').value;
+                    
+                    if (hesapKodu === "191" || hesapKodu === "391") {
+                        let oncekiTr = tr.previousElementSibling;
+                        if (!oncekiTr) return;
+
+                        let ustBorc = unformatSayi(oncekiTr.querySelector('.borcInput').value);
+                        let ustAlacak = unformatSayi(oncekiTr.querySelector('.alacakInput').value);
+                        let matrah = ustBorc > 0 ? ustBorc : ustAlacak;
+                        
+                        if (matrah === 0) return;
+
+                        let oranStr = prompt(`KDV Oranını giriniz (Örn: 20 veya 10):`);
+                        if (!oranStr) return;
+                        let oran = parseFloat(oranStr.replace(',','.'));
+                        if (isNaN(oran)) return;
+
+                        let hesaplananKdv = 0;
+                        if (harf === 'h') {
+                            hesaplananKdv = matrah * (oran / 100);
+                        } else if (harf === 'd') {
+                            hesaplananKdv = matrah * (oran / (100 + oran));
+                            let yeniMatrah = matrah - hesaplananKdv;
+                            
+                            if (ustBorc > 0) oncekiTr.querySelector('.borcInput').value = formatSayi(Math.round(yeniMatrah));
+                            if (ustAlacak > 0) oncekiTr.querySelector('.alacakInput').value = formatSayi(Math.round(yeniMatrah));
+                        }
+
+                        this.value = formatSayi(Math.round(hesaplananKdv));
+                        let fisId = this.closest('.fis-kapsayici')?.getAttribute('data-fisno');
+                        if(fisId) toplamHesapla(fisId);
+                    } else {
+                        alert("KDV Kısayolu (D/H) sadece 191 ve 391 hesapları seçiliyken çalışır!");
+                    }
+                }
+            };
+        });
+    }
+
+    // Bakiye İki Katı Sorununu Çözen İzole Fonksiyon
+    function hesaplaTumBakiyeler() {
+        let bakiye = {};
+        for(let k in hesapPlani) bakiye[k] = { b: 0, a: 0 };
+        
+        // Sadece sınav içeriği altındaki aktif inputları topla
+        document.querySelectorAll('#sinavIcerigi .hesapSecici').forEach(sel => {
+            let tr = sel.closest('tr');
+            if(sel && sel.value) {
+                bakiye[sel.value].b += unformatSayi(tr.querySelector('.borcInput').value);
+                bakiye[sel.value].a += unformatSayi(tr.querySelector('.alacakInput').value);
+            }
+        });
+
+        // Dropdown option textlerini güncelle
+        document.querySelectorAll('#sinavIcerigi .hesapSecici').forEach(sel => {
+            Array.from(sel.options).forEach(opt => {
+                let k = opt.value;
+                if(k && hesapPlani[k]) {
+                    let net = bakiye[k].b - bakiye[k].a;
+                    let txt = "";
+                    if(net !== 0) {
+                        let yon = net > 0 ? "B" : "A";
+                        txt = ` [Bakiye: ${Math.abs(net).toLocaleString()} ${yon}]`;
+                    }
+                    opt.text = hesapPlani[k] + txt;
+                }
+            });
+        });
+
+        for(let i=790; i<=797; i++) {
+            let span = document.getElementById(`bak-${i}-ogr`);
+            if(span) span.innerText = Math.abs(bakiye[i.toString()]?.b - bakiye[i.toString()]?.a || 0).toLocaleString();
+        }
+    }
+
+    function fisiKapatAlan(elem, fisId) {
+        if(elem.value !== "") return; 
+        let b = unformatSayi(document.getElementById(`topBorc-${fisId}`).innerText);
+        let a = unformatSayi(document.getElementById(`topAlacak-${fisId}`).innerText);
+        if(b > a && elem.classList.contains('alacakInput')) {
+            elem.value = formatSayi(b - a);
+        } else if (a > b && elem.classList.contains('borcInput')) {
+            elem.value = formatSayi(a - b);
+        }
+        toplamHesapla(fisId);
+    }
+
+    function rastgeleKutuphaneCek(hesapKodu, kullanilanlar) {
+        let liste = libraryVeri[hesapKodu].filter(item => !kullanilanlar.includes(item.txt));
+        if(liste.length === 0) liste = libraryVeri[hesapKodu]; 
+        let secilen = liste[Math.floor(Math.random() * liste.length)];
+        kullanilanlar.push(secilen.txt);
+        return secilen;
+    }
+
+    function oranMetni(oranObj) {
+        let yuzdeler = [];
+        if(oranObj[799] > 0) yuzdeler.push(`%${oranObj[799]*100} Üretim`);
+        if(oranObj[631] > 0) yuzdeler.push(`%${oranObj[631]*100} Pazarlama`);
+        if(oranObj[632] > 0) yuzdeler.push(`%${oranObj[632]*100} GYG`);
+        if(oranObj[660] > 0) yuzdeler.push(`%${oranObj[660]*100} Finansman`);
+        return yuzdeler.join(', ');
+    }
+
+    function sinavBaslat() {
+        document.getElementById("uygulamaEkrani").style.display = "block";
+        document.getElementById("raporEkrani").style.display = "none";
+        document.getElementById("sinavIcerigi").style.display = "block";
+        
+        document.getElementById("donemIciFisler").innerHTML = "";
+        document.getElementById("donemSonuFisler_1").innerHTML = "";
+        document.getElementById("donemSonuFisler_2").innerHTML = "";
+        document.getElementById("donemSonuFisler_3").innerHTML = "";
+        
+        document.querySelectorAll('.mask-input').forEach(inp => inp.value = ""); 
+        
+        let sNo = 1; 
+        answerKey = { fisler: [], gelir: {}, sorular: [] };
+        let kullanilanKutuphaneOgeleri = [];
+
+        // 1. İlk Madde
+        let hAlim = uretBinlik(50, 150); let hKdv = hAlim * 0.20;
+        let s1 = `İşletme üretime yönelik ${hAlim.toLocaleString()} TL (+%20 KDV) tutarında hammaddeyi satın almıştır.`;
+        fisOlustur("donemIciFisler", sNo, s1); answerKey.sorular[sNo] = s1;
+        answerKey.fisler[sNo] = [{kod:"150", borc:hAlim, alacak:0}, {kod:"191", borc:hKdv, alacak:0}, {kod:"102", borc:0, alacak:hAlim+hKdv}];
+        sNo++;
+
+        let hKullanim = hAlim - uretBinlik(10, 20);
+        let s2 = `Alınan hammaddenin ${hKullanim.toLocaleString()} TL'lik kısmı kullanılmak üzere üretime sevk edilmiştir.`;
+        fisOlustur("donemIciFisler", sNo, s2); answerKey.sorular[sNo] = s2;
+        answerKey.fisler[sNo] = [{kod:"790", borc:hKullanim, alacak:0}, {kod:"150", borc:0, alacak:hKullanim}];
+        sNo++;
+
+        // 3. İşçilik
+        let carpan = uretBinlik(1, 3) / 1000;
+        let brut = 25000 * carpan; let sgkIsci = 3000 * carpan; let iszIsci = 1000 * carpan;
+        let gv = 3000 * carpan; let dv = 1000 * carpan; let net = 17000 * carpan;
+        let sgkIsveren = 4000 * carpan; let iszIsveren = 1000 * carpan;
+        let isvereneMaliyet = brut + sgkIsveren + iszIsveren;
+        let s3 = `İşletmenin üretim işçileri ve genel müdürlük personeli için bordro tahakkuku yapılmıştır:<br>
+            - Brüt Ücret: ${brut.toLocaleString()} TL | SGK İşçi Payı: ${sgkIsci.toLocaleString()} TL | İşsizlik İşçi: ${iszIsci.toLocaleString()} TL<br>
+            - Gelir Vergisi: ${gv.toLocaleString()} TL | Damga Vergisi: ${dv.toLocaleString()} TL | <b>Net Ücret: ${net.toLocaleString()} TL</b><br>
+            - SGK İşveren Payı: ${sgkIsveren.toLocaleString()} TL | İşsizlik İşveren: ${iszIsveren.toLocaleString()} TL<br>
+            - <b>İşverene Maliyeti: ${isvereneMaliyet.toLocaleString()} TL</b>`;
+        fisOlustur("donemIciFisler", sNo, s3); answerKey.sorular[sNo] = s3;
+        answerKey.fisler[sNo] = [
+            {kod:"791", borc:isvereneMaliyet, alacak:0}, 
+            {kod:"361", borc:0, alacak:sgkIsci+iszIsci+sgkIsveren+iszIsveren}, 
+            {kod:"360", borc:0, alacak:gv+dv}, 
+            {kod:"335", borc:0, alacak:net}
+        ];
+        sNo++;
+
+        // 4. Kütüphaneden 793 (1. Soru)
+        let f793_1 = rastgeleKutuphaneCek("793", kullanilanKutuphaneOgeleri);
+        let g793_1 = uretBinlik(10, 20); let kdv793_1 = g793_1 * (f793_1.kdv/100);
+        let txtKdv1 = f793_1.kdv > 0 ? ` (+%${f793_1.kdv} KDV)` : `(KDV Yok)`;
+        let s4 = `İşletme ${f793_1.txt} için ${g793_1.toLocaleString()} TL ${txtKdv1} bankadan ödemiştir.`;
+        fisOlustur("donemIciFisler", sNo, s4); answerKey.sorular[sNo] = s4;
+        answerKey.fisler[sNo] = [{kod:"793", borc:g793_1, alacak:0}];
+        if(f793_1.kdv > 0) answerKey.fisler[sNo].push({kod:"191", borc:kdv793_1, alacak:0});
+        answerKey.fisler[sNo].push({kod:"102", borc:0, alacak:g793_1+kdv793_1});
+        sNo++;
+
+        // 5. Kütüphaneden 793 (2. Soru)
+        let f793_2 = rastgeleKutuphaneCek("793", kullanilanKutuphaneOgeleri);
+        let g793_2 = uretBinlik(5, 15); let kdv793_2 = g793_2 * (f793_2.kdv/100);
+        let txtKdv2 = f793_2.kdv > 0 ? ` (+%${f793_2.kdv} KDV)` : `(KDV Yok)`;
+        let s5 = `İşletme ${f793_2.txt} sebebiyle ${g793_2.toLocaleString()} TL ${txtKdv2} bankadan çıkış yapmıştır.`;
+        fisOlustur("donemIciFisler", sNo, s5); answerKey.sorular[sNo] = s5;
+        answerKey.fisler[sNo] = [{kod:"793", borc:g793_2, alacak:0}];
+        if(f793_2.kdv > 0) answerKey.fisler[sNo].push({kod:"191", borc:kdv793_2, alacak:0});
+        answerKey.fisler[sNo].push({kod:"102", borc:0, alacak:g793_2+kdv793_2});
+        sNo++;
+
+        // 6. Kütüphaneden 794 (1. Soru)
+        let f794_1 = rastgeleKutuphaneCek("794", kullanilanKutuphaneOgeleri);
+        let g794_1 = uretBinlik(10, 20); let kdv794_1 = g794_1 * (f794_1.kdv/100);
+        let txtKdv3 = f794_1.kdv > 0 ? ` (+%${f794_1.kdv} KDV)` : `(KDV Yok)`;
+        let s6 = `İşletme ${f794_1.txt} için ${g794_1.toLocaleString()} TL ${txtKdv3} ödemeyi bankadan yapmıştır.`;
+        fisOlustur("donemIciFisler", sNo, s6); answerKey.sorular[sNo] = s6;
+        answerKey.fisler[sNo] = [{kod:"794", borc:g794_1, alacak:0}];
+        if(f794_1.kdv > 0) answerKey.fisler[sNo].push({kod:"191", borc:kdv794_1, alacak:0});
+        answerKey.fisler[sNo].push({kod:"102", borc:0, alacak:g794_1+kdv794_1});
+        sNo++;
+
+        // 7. Kütüphaneden 794 (2. Soru)
+        let f794_2 = rastgeleKutuphaneCek("794", kullanilanKutuphaneOgeleri);
+        let g794_2 = uretBinlik(5, 10); let kdv794_2 = g794_2 * (f794_2.kdv/100);
+        let txtKdv4 = f794_2.kdv > 0 ? ` (+%${f794_2.kdv} KDV)` : `(KDV Yok)`;
+        let s7 = `İşletmede ${f794_2.txt} tahakkuk etmiş ve ${g794_2.toLocaleString()} TL ${txtKdv4} bankadan ödenmiştir.`;
+        fisOlustur("donemIciFisler", sNo, s7); answerKey.sorular[sNo] = s7;
+        answerKey.fisler[sNo] = [{kod:"794", borc:g794_2, alacak:0}];
+        if(f794_2.kdv > 0) answerKey.fisler[sNo].push({kod:"191", borc:kdv794_2, alacak:0});
+        answerKey.fisler[sNo].push({kod:"102", borc:0, alacak:g794_2+kdv794_2});
+        sNo++;
+
+        // 8. Kütüphaneden 795
+        let f795 = rastgeleKutuphaneCek("795", kullanilanKutuphaneOgeleri);
+        let g795 = uretBinlik(2, 6);
+        let s8 = `İşletme ${f795.txt} olarak ${g795.toLocaleString()} TL bankadan ödemiştir.`;
+        fisOlustur("donemIciFisler", sNo, s8); answerKey.sorular[sNo] = s8;
+        answerKey.fisler[sNo] = [{kod:"795", borc:g795, alacak:0}, {kod:"102", borc:0, alacak:g795}];
+        sNo++;
+
+        // 9. Amortisman 796
+        let g796 = uretBinlik(15, 30);
+        let s9 = `Üretim makineleri için ${g796.toLocaleString()} TL amortisman (yıpranma payı) ayrılmıştır.`;
+        fisOlustur("donemIciFisler", sNo, s9); answerKey.sorular[sNo] = s9;
+        answerKey.fisler[sNo] = [{kod:"796", borc:g796, alacak:0}, {kod:"257", borc:0, alacak:g796}];
+        sNo++;
+
+        // 10. Finansman 797
+        let g797 = uretBinlik(5, 10);
+        let s10 = `Banka kredisi için ${g797.toLocaleString()} TL faiz bankadan kesilmiştir.`;
+        fisOlustur("donemIciFisler", sNo, s10); answerKey.sorular[sNo] = s10;
+        answerKey.fisler[sNo] = [{kod:"797", borc:g797, alacak:0}, {kod:"102", borc:0, alacak:g797}];
+        sNo++;
+
+        // --- DAĞITIM ANAHTARI TABLOSUNU DİNAMİK OLUŞTURMA ---
+        let dagitimHtml = `
+            <ul style="font-size: 15px; line-height: 1.6; margin:0; padding-left:20px;">
+                <li><b>790 İlk Madde:</b> %100 Üretim (799)</li>
+                <li><b>791 İşçilik:</b> %80 Üretim (799), %20 Genel Yönetim (632)</li>
+                <li><b>793 Dışarıdan Sağlanan Fayda ve Hizmetler:</b>
+                    <ul>
+                        <li>${f793_1.txt}: ${oranMetni(f793_1.oran)}</li>
+                        <li>${f793_2.txt}: ${oranMetni(f793_2.oran)}</li>
+                    </ul>
+                </li>
+                <li><b>794 Çeşitli Giderler:</b>
+                    <ul>
+                        <li>${f794_1.txt}: ${oranMetni(f794_1.oran)}</li>
+                        <li>${f794_2.txt}: ${oranMetni(f794_2.oran)}</li>
+                    </ul>
+                </li>
+                <li><b>795 Vergi Resim Harç:</b> ${f795.txt}: ${oranMetni(f795.oran)}</li>
+                <li><b>796 Amortisman:</b> Üretim makineleri: %100 Üretim (799)</li>
+                <li><b>797 Finansman:</b> Kredi faizi: %100 Finansman Gideri (660)</li>
+            </ul>
+        `;
+        document.getElementById("dagitimAnahtariAlani").innerHTML = dagitimHtml;
+
+        // --- ARKA PLAN MATEMATİĞİ ---
+        let total793 = g793_1 + g793_2;
+        let total794 = g794_1 + g794_2;
+        
+        let m799 = hKullanim + (isvereneMaliyet*0.8) + (g793_1 * f793_1.oran[799]) + (g793_2 * f793_2.oran[799]) + (g794_1 * f794_1.oran[799]) + (g794_2 * f794_2.oran[799]) + (g795 * f795.oran[799]) + g796;
+        let m631 = (g793_1 * f793_1.oran[631]) + (g793_2 * f793_2.oran[631]) + (g794_1 * f794_1.oran[631]) + (g794_2 * f794_2.oran[631]) + (g795 * f795.oran[631]);
+        let m632 = (isvereneMaliyet*0.2) + (g793_1 * f793_1.oran[632]) + (g793_2 * f793_2.oran[632]) + (g794_1 * f794_1.oran[632]) + (g794_2 * f794_2.oran[632]) + (g795 * f795.oran[632]);
+        let m660 = g797;
+        let t79X = hKullanim + isvereneMaliyet + total793 + total794 + g795 + g796 + g797;
+
+        let uAdet = uretBinlik(1, 5) * 100;
+        let sAdet = uAdet - (uAdet * 0.2); 
+        let bMaliyet = m799 / uAdet;
+        let bSatis = Math.ceil(bMaliyet * 1.5); 
+        let sHasilat = sAdet * bSatis; let sKdv = sHasilat * 0.20;
+        let smm = sAdet * bMaliyet;
+
+        document.getElementById("araHesap-UretimAdet").value = formatSayi(uAdet);
+        document.getElementById("araHesap-SatisAdet").value = formatSayi(sAdet);
+
+        // 11. Satış İşlemi
+        let s11 = `Üretilen ${uAdet.toLocaleString()} adet mamulün, ${sAdet.toLocaleString()} adeti birim fiyatı ${bSatis.toLocaleString()} TL'den veresiye satılmıştır (+%20 KDV).`;
+        fisOlustur("donemIciFisler", sNo, s11); answerKey.sorular[sNo] = s11;
+        answerKey.fisler[sNo] = [{kod:"120", borc:sHasilat+sKdv, alacak:0}, {kod:"600", borc:0, alacak:sHasilat}, {kod:"391", borc:0, alacak:sKdv}];
+        sNo++;
+
+        // 12. Yansıtma
+        let s12 = `Maliyet dağıtım tablosu sonuçlarına göre giderleri Yansıtma Hesabını kullanarak kapatıp ilgili hesaplara aktarınız.`;
+        fisOlustur("donemSonuFisler_1", sNo, s12); answerKey.sorular[sNo] = s12;
+        answerKey.fisler[sNo] = [{kod:"799", borc:m799, alacak:0}, {kod:"631", borc:m631, alacak:0}, {kod:"632", borc:m632, alacak:0}, {kod:"660", borc:m660, alacak:0}, {kod:"798", borc:0, alacak:t79X}];
+        sNo++;
+
+        // 13. Mamule Devir
+        let s13 = `Birim maliyet hesaplamanızı dikkate alarak üretimi tamamlanan tüm ürünlerin maliyetini Mamuller hesabına devrediniz.`;
+        fisOlustur("donemSonuFisler_2", sNo, s13); answerKey.sorular[sNo] = s13;
+        answerKey.fisler[sNo] = [{kod:"152", borc:m799, alacak:0}, {kod:"799", borc:0, alacak:m799}];
+        sNo++;
+
+        // 14. SMM Kaydı
+        let s14 = `Dönem içinde satılan ${sAdet.toLocaleString()} adet mamulün Satılan Mamul Maliyeti kaydını yapınız.`;
+        fisOlustur("donemSonuFisler_3", sNo, s14); answerKey.sorular[sNo] = s14;
+        answerKey.fisler[sNo] = [{kod:"620", borc:smm, alacak:0}, {kod:"152", borc:0, alacak:smm}];
+        sNo++;
+
+        // 15. 7B Kapanış
+        let s15 = `Dönem sonu itibarıyla Yansıtma hesabı ile dönem içinde kullanılan tüm gider (79X) hesaplarını karşılıklı kapatınız.`;
+        fisOlustur("donemSonuFisler_3", sNo, s15); answerKey.sorular[sNo] = s15;
+        answerKey.fisler[sNo] = [
+            {kod:"798", borc:t79X, alacak:0}, {kod:"790", borc:0, alacak:hKullanim}, {kod:"791", borc:0, alacak:isvereneMaliyet},
+            {kod:"793", borc:0, alacak:total793}, {kod:"794", borc:0, alacak:total794}, {kod:"795", borc:0, alacak:g795}, 
+            {kod:"796", borc:0, alacak:g796}, {kod:"797", borc:0, alacak:g797}
+        ];
+        
+        toplamSoruSayisi = sNo - 1;
+
+        let fGider = m631 + m632;
+        let brutKar = sHasilat - smm;
+        let fKar = brutKar - fGider;
+        let oKar = fKar - m660;
+        answerKey.gelir = { 
+            "60": sHasilat, "61": 0, "62": smm, "brut": brutKar, 
+            "63": fGider, "faaliyetKar": fKar, 
+            "64": 0, "65": 0, "66": m660, "olagan": oKar, 
+            "67": 0, "68": 0, "net": oKar 
+        };
+
+        maskeAyarla();
+        hesaplaTumBakiyeler();
+    }
+
+    function fisOlustur(hedefDiv, fisId, soruMetni) {
+        let h = `
+        <div class="fis-kapsayici" id="fis-${fisId}" data-fisno="${fisId}">
+            <div class="fis-baslik">Yevmiye Fişi - İşlem No: ${fisId}</div>
+            <div class="fis-soru"><strong>Soru ${fisId}:</strong> ${soruMetni}</div>
+            <div class="fis-tablo-alani">
+                <table id="tablo-${fisId}">
+                    <thead><tr><th style="width: 50%;">Hesap Kodu ve Adı</th><th style="width: 20%;">Borç (TL)</th><th style="width: 20%;">Alacak (TL)</th><th style="width: 10%;">Sil</th></tr></thead>
+                    <tbody id="tbody-${fisId}"></tbody>
+                    <tfoot><tr><th style="text-align: right;">FİŞ TOPLAMI:</th><th id="topBorc-${fisId}">0</th><th id="topAlacak-${fisId}">0</th><th></th></tr></tfoot>
+                </table>
+                <button class="btn btn-primary" style="padding:8px;" onclick="satirEkle(${fisId})">+ Satır Ekle</button>
+            </div>
+        </div>`;
+        document.getElementById(hedefDiv).insertAdjacentHTML('beforeend', h);
+        satirEkle(fisId); satirEkle(fisId);
+    }
+
+    function satirEkle(fisId) {
+        let tr = document.createElement("tr");
+        let opt = `<select class="hesapSecici" onchange="hesaplaTumBakiyeler()"><option value="">-- Hesap Seç --</option>`;
+        for(let k in hesapPlani) opt += `<option value="${k}">${hesapPlani[k]}</option>`;
+        opt += `</select>`;
+        tr.innerHTML = `<td>${opt}</td>
+            <td><input type="text" class="mask-input borcInput" placeholder="0" ondblclick="fisiKapatAlan(this, ${fisId})"></td>
+            <td><input type="text" class="mask-input alacakInput" placeholder="0" ondblclick="fisiKapatAlan(this, ${fisId})"></td>
+            <td><button class="btn" style="background:var(--danger); padding:5px;" onclick="this.closest('tr').remove(); toplamHesapla(${fisId});">Sil</button></td>`;
+        document.getElementById(`tbody-${fisId}`).appendChild(tr);
+        maskeAyarla();
+        hesaplaTumBakiyeler();
+    }
+
+    function toplamHesapla(fisId) {
+        let b = 0, a = 0;
+        document.querySelectorAll(`#tbody-${fisId} tr`).forEach(tr => {
+            b += unformatSayi(tr.querySelector(".borcInput").value); 
+            a += unformatSayi(tr.querySelector(".alacakInput").value);
+        });
+        document.getElementById(`topBorc-${fisId}`).innerText = b.toLocaleString('tr-TR');
+        document.getElementById(`topAlacak-${fisId}`).innerText = a.toLocaleString('tr-TR');
+        hesaplaTumBakiyeler(); 
+    }
+
+    function raporEkraniOlustur() {
+        let ad = document.getElementById("ogrAd").value.trim();
+        let no = document.getElementById("ogrNo").value.trim();
+        if(!ad || !no) { alert("Lütfen Öğrenci Adı ve Numarasını giriniz!"); return; }
+
+        document.getElementById("lblAd").innerText = ad;
+        document.getElementById("lblNo").innerText = no;
+
+        let hatalar = [];
+        document.querySelectorAll("#sinavIcerigi .fis-kapsayici").forEach(fis => {
+            let id = fis.getAttribute("data-fisno");
+            let b = unformatSayi(document.getElementById(`topBorc-${id}`).innerText);
+            let a = unformatSayi(document.getElementById(`topAlacak-${id}`).innerText);
+            if(b !== a) hatalar.push(`İşlem ${id}: Yevmiye fişinde Borç-Alacak eşit değil!`);
+            else if(b === 0) hatalar.push(`İşlem ${id}: Fiş boş bırakılmış!`);
+        });
+
+        if(hatalar.length > 0) {
+            document.getElementById("hataListesi").innerHTML = hatalar.map(h => `<li>${h}</li>`).join('');
+            document.getElementById("uyariModal").style.display = "flex";
+        } else {
+            gercektenRaporGoster();
+        }
+    }
+
+    function gercektenRaporGoster() {
+        document.getElementById("uyariModal").style.display = "none";
+        document.getElementById("uygulamaEkrani").style.display = "none";
+        document.getElementById("raporEkrani").style.display = "block";
+        window.scrollTo(0, 0);
+        
+        let raporHtml = "";
+        
+        for(let i=1; i<=toplamSoruSayisi; i++) {
+            let ogrSatirlar = "";
+            document.querySelectorAll(`#tbody-${i} tr`).forEach(tr => {
+                let kod = tr.querySelector(".hesapSecici").value;
+                let borc = unformatSayi(tr.querySelector(".borcInput").value);
+                let alacak = unformatSayi(tr.querySelector(".alacakInput").value);
+                if(kod && (borc>0 || alacak>0)) ogrSatirlar += `<tr><td>${kod} - ${hesapPlani[kod]}</td><td>${borc>0?borc.toLocaleString():''}</td><td>${alacak>0?alacak.toLocaleString():''}</td></tr>`;
+            });
+            if(ogrSatirlar==="") ogrSatirlar = "<tr><td colspan='3' style='text-align:center;color:red;'>Kayıt Yapılmamış / Boş</td></tr>";
+
+            let dgrSatirlar = "";
+            answerKey.fisler[i].forEach(k => {
+                dgrSatirlar += `<tr><td>${k.kod} - ${hesapPlani[k.kod]}</td><td>${k.borc>0?k.borc.toLocaleString():''}</td><td>${k.alacak>0?k.alacak.toLocaleString():''}</td></tr>`;
+            });
+
+            raporHtml += `
+            <table class="karsilastirma-tablo">
+                <tr><td colspan="2" class="karsilastirma-baslik">Soru ${i}: ${answerKey.sorular[i]}</td></tr>
+                <tr>
+                    <td style="width:50%; vertical-align:top;" class="ogrenci-cevap">
+                        <strong>Öğrencinin Kaydı:</strong><br>
+                        <table style="width:100%; margin-top:5px;"><tr><th>Hesap</th><th>Borç</th><th>Alacak</th></tr>${ogrSatirlar}</table>
+                    </td>
+                    <td style="width:50%; vertical-align:top;" class="dogru-cevap">
+                        <strong>Doğru Kayıt:</strong><br>
+                        <table style="width:100%; margin-top:5px;"><tr><th>Hesap</th><th>Borç</th><th>Alacak</th></tr>${dgrSatirlar}</table>
+                    </td>
+                </tr>
+            </table>`;
+        }
+
+        let gtOgr = {
+            "60": unformatSayi(document.getElementById("gt-60").value), "61": unformatSayi(document.getElementById("gt-61").value), "62": unformatSayi(document.getElementById("gt-62").value),
+            "brut": unformatSayi(document.getElementById("gt-brut").value), "63": unformatSayi(document.getElementById("gt-63").value),
+            "faaliyetKar": unformatSayi(document.getElementById("gt-faaliyetKar").value), "64": unformatSayi(document.getElementById("gt-64").value),
+            "65": unformatSayi(document.getElementById("gt-65").value), "66": unformatSayi(document.getElementById("gt-66").value),
+            "olagan": unformatSayi(document.getElementById("gt-olagan").value), "67": unformatSayi(document.getElementById("gt-67").value),
+            "68": unformatSayi(document.getElementById("gt-68").value), "net": unformatSayi(document.getElementById("gt-net").value)
+        };
+
+        raporHtml += `
+        <table class="karsilastirma-tablo">
+            <tr><th colspan="3" class="karsilastirma-baslik">GELİR TABLOSU KARŞILAŞTIRMASI</th></tr>
+            <tr><th>Kalemler</th><th>Öğrenci Kaydı</th><th>Doğru Sonuç</th></tr>
+            <tr><td>60 BRÜT SATIŞLAR</td><td>${gtOgr["60"].toLocaleString()} TL</td><td>${answerKey.gelir["60"].toLocaleString()} TL</td></tr>
+            <tr><td>61 SATIŞ İNDİRİMLERİ (-)</td><td>${gtOgr["61"].toLocaleString()} TL</td><td>${answerKey.gelir["61"].toLocaleString()} TL</td></tr>
+            <tr><td>62 SATIŞLARIN MALİYETİ (-)</td><td>${gtOgr["62"].toLocaleString()} TL</td><td>${answerKey.gelir["62"].toLocaleString()} TL</td></tr>
+            <tr style="background:#ddd; font-weight:bold;"><td>BRÜT SATIŞ KÂRI VEYA ZARARI</td><td>${gtOgr.brut.toLocaleString()} TL</td><td>${answerKey.gelir.brut.toLocaleString()} TL</td></tr>
+            <tr><td>63 FAALİYET GİDERLERİ (-)</td><td>${gtOgr["63"].toLocaleString()} TL</td><td>${answerKey.gelir["63"].toLocaleString()} TL</td></tr>
+            <tr style="background:#ddd; font-weight:bold;"><td>FAALİYET KÂRI VEYA ZARARI</td><td>${gtOgr.faaliyetKar.toLocaleString()} TL</td><td>${answerKey.gelir.faaliyetKar.toLocaleString()} TL</td></tr>
+            <tr><td>64 DİĞER OLAĞAN GELİR VE KÂRLAR</td><td>${gtOgr["64"].toLocaleString()} TL</td><td>${answerKey.gelir["64"].toLocaleString()} TL</td></tr>
+            <tr><td>65 DİĞER OLAĞAN GİDER VE ZARARLAR (-)</td><td>${gtOgr["65"].toLocaleString()} TL</td><td>${answerKey.gelir["65"].toLocaleString()} TL</td></tr>
+            <tr><td>66 FİNANSMAN GİDERLERİ (-)</td><td>${gtOgr["66"].toLocaleString()} TL</td><td>${answerKey.gelir["66"].toLocaleString()} TL</td></tr>
+            <tr style="background:#ddd; font-weight:bold;"><td>OLAĞAN KÂR VEYA ZARAR</td><td>${gtOgr.olagan.toLocaleString()} TL</td><td>${answerKey.gelir.olagan.toLocaleString()} TL</td></tr>
+            <tr><td>67 OLAĞAN DIŞI GELİR VE KÂRLAR</td><td>${gtOgr["67"].toLocaleString()} TL</td><td>${answerKey.gelir["67"].toLocaleString()} TL</td></tr>
+            <tr><td>68 OLAĞAN DIŞI GİDER VE ZARARLAR (-)</td><td>${gtOgr["68"].toLocaleString()} TL</td><td>${answerKey.gelir["68"].toLocaleString()} TL</td></tr>
+            <tr style="background:#d1ecf1; font-weight:bold;"><td>DÖNEM KÂRI VEYA ZARARI</td><td>${gtOgr.net.toLocaleString()} TL</td><td>${answerKey.gelir.net.toLocaleString()} TL</td></tr>
+        </table>`;
+
+        document.getElementById("karsilastirmaIcerik").innerHTML = raporHtml;
+    }
+
+    function pdfIndir() {
+        let opt = {
+            margin:       10,
+            filename:     `${document.getElementById("ogrAd").value.trim()}_Maliyet_Raporu.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2 },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(document.getElementById('pdfIcerikAlani')).save();
+    }
+
+    function yeniSoruUretGecis() {
+        document.querySelectorAll('input[type="text"]').forEach(inp => {
+            if(inp.id !== 'ogrAd' && inp.id !== 'ogrNo') inp.value = "";
+        });
+        sinavBaslat();
+    }
+</script>
+
+</body>
+</html>
